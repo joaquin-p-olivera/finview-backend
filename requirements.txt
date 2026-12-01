@@ -12,5 +12,5 @@ python-multipart==0.0.32
 email-validator==2.3.0
 anthropic==2.3.0
 pypdf==6.21.4
-google-auth==2.62.0
+google-auth==2.63.1
 requests==2.34.2
