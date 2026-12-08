@@ -7,6 +7,21 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.9.0] - 8 Dec 2026
+
+### Changed
+
+- Bump `anthropic` from 2.3.0 to 2.17.0. Same API version (`2026-10-21`), no code changes. ([#88](https://github.com/joaquin-p-olivera/finview-backend/pull/88))
+- Bump `pypdf` from 6.21.4 to 7.2.0. Only used to decrypt protected PDFs; same results on plain, RC4 and AES PDFs. Needs Python 3.10+ and `cryptography` 43+ (already met). ([#89](https://github.com/joaquin-p-olivera/finview-backend/pull/89))
+- Bump `fastapi` from 0.162.0 to 0.165.0. ([#85](https://github.com/joaquin-p-olivera/finview-backend/pull/85))
+- Bump `uvicorn` from 0.54.0 to 0.55.0. ([#91](https://github.com/joaquin-p-olivera/finview-backend/pull/91))
+- Bump `pydantic` from 2.14.2 to 2.14.4. ([#93](https://github.com/joaquin-p-olivera/finview-backend/pull/93))
+- Bump `pydantic-settings` from 2.16.2 to 2.16.4. ([#86](https://github.com/joaquin-p-olivera/finview-backend/pull/86))
+- Bump `google-auth` from 2.62.0 to 2.63.1. ([#84](https://github.com/joaquin-p-olivera/finview-backend/pull/84))
+- Bump `email-validator` from 2.3.0 to 2.4.0. ([#90](https://github.com/joaquin-p-olivera/finview-backend/pull/90))
+- Bump `python-multipart` from 0.0.32 to 0.0.34. ([#92](https://github.com/joaquin-p-olivera/finview-backend/pull/92))
+- Bump `pymysql` from 1.2.3 to 1.2.4. ([#87](https://github.com/joaquin-p-olivera/finview-backend/pull/87))
+
 ## [1.8.0] - 3 Nov 2026
 
 ### Changed
