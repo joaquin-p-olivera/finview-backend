@@ -116,7 +116,8 @@ module (see below for that).
 | POST | `/auth/register` | Create a user |
 | POST | `/auth/login` | OAuth2 password flow (form-encoded `username`/`password`, `username` holds the email); returns `{access_token, token_type}` |
 | POST | `/auth/google` | Sign in or sign up with Google: `{credential}` (the ID token from Google Identity Services); links an existing user with the same email or creates one without a password; returns `{access_token, token_type, is_new_user}` |
-| GET | `/auth/me` | Current user (`has_password`, `google_linked`) |
+| GET | `/auth/me` | Current user (`first_name`, `last_name`, `has_password`, `google_linked`) |
+| PUT | `/auth/me` | Edit the current user: `username`, `first_name`, `last_name` (only the fields sent; up to 100 characters, `""` or `null` clears a name). Google sign-in fills a name only while it was never set (`NULL`), so a cleared one stays `""` |
 | POST | `/statements/` | Upload a PDF statement (multipart); creates a `Statement`, parses it in the background, status starts as `processing` |
 | GET | `/statements/` | List the user's statements |
 | GET | `/statements/{id}/status` | Poll parse status (`processing` → `pending_review` or `error`) |

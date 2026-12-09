@@ -105,6 +105,12 @@ def update_me(
             )
         current_user.username = user_update.username
 
+    # only the fields that were sent; an empty name is kept as "" so Google doesn't refill it
+    if "first_name" in user_update.model_fields_set:
+        current_user.first_name = user_update.first_name
+    if "last_name" in user_update.model_fields_set:
+        current_user.last_name = user_update.last_name
+
     db.add(current_user)
     db.commit()
     db.refresh(current_user)
