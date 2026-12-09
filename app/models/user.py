@@ -15,6 +15,10 @@ class User(Base):
     )
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
     username: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
+    # Real name, optional. NULL = never set (Google sign-in fills it); "" = the user
+    # cleared it in "Mi perfil" (Google doesn't fill it again)
+    first_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    last_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     # NULL for accounts created with Google, which only sign in through it
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # Google's id for the account ("sub" of its ID token), set on the first Google sign-in
