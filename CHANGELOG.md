@@ -13,7 +13,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- Error messages the API returns no longer name Claude or the AI provider: statement parsing, product categorization and "AI not configured" errors now use neutral wording ("Error interno con el modelo de IA…", "Problemas al leer el estado de cuenta con IA", "…no está disponible por ahora"). These texts also reach the import-failed email. The server logs still name Claude when a request to it fails. (PR_LINK)
+- Error messages the API returns no longer name Claude or the AI provider: statement parsing, product categorization and "AI not configured" errors now use neutral wording ("Error interno con el modelo de IA…", "Problemas al leer el estado de cuenta con IA", "…no está disponible por ahora"). These texts also reach the import-failed email. The server logs still name Claude when a request to it fails. ([#97](https://github.com/joaquin-p-olivera/finview-backend/pull/97))
 
 ## [1.9.0] - 8 Dec 2026
 
