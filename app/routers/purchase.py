@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from typing import Annotated, List
 from uuid import UUID
@@ -53,6 +54,8 @@ from ..schemas.purchase import (
 from ..config import get_settings
 from ..services import purchase_ai, purchase_analytics, purchase_ask, purchase_products
 
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/purchase", tags=["purchase"])
 
@@ -304,9 +307,10 @@ def link_items_to_products(db: DbDep, current_user: CurrentUserDep):
 def categorize_products(db: DbDep, current_user: CurrentUserDep):
     """Categorize with Claude every product without a category."""
     if not purchase_ai.is_configured():
+        logger.error("ANTHROPIC_API_KEY is not set: purchase categorization with Claude is disabled")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="La categorización con IA no está configurada (falta ANTHROPIC_API_KEY).",
+            detail="La categorización con IA no está disponible por ahora.",
         )
     try:
         return purchase_ai.categorize_pending_products(db, str(current_user.id))
@@ -1320,9 +1324,10 @@ def ask_about_purchases(payload: PurchaseQuestionAsk, db: DbDep, current_user: C
             detail=f"La pregunta puede tener hasta {purchase_ask.MAX_QUESTION_LENGTH} caracteres.",
         )
     if not purchase_ask.is_configured():
+        logger.error("ANTHROPIC_API_KEY is not set: purchase questions with Claude are disabled")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Las preguntas con IA no están configuradas (falta ANTHROPIC_API_KEY).",
+            detail="Las preguntas con IA no están disponibles por ahora.",
         )
     if purchase_ask.remaining_today(db, user_id) <= 0:
         raise HTTPException(

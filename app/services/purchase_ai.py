@@ -156,16 +156,19 @@ def _call_claude(user_content: str) -> list[dict]:
             },
         )
     except anthropic.APIError as exc:
-        logger.exception("Purchase categorization request failed")
-        raise PurchaseAIError("No se pudo contactar a Claude. Probá de nuevo en un rato.") from exc
+        logger.exception("Claude API request for purchase categorization failed")
+        raise PurchaseAIError("Error interno con el modelo de IA. Probá de nuevo en un rato.") from exc
 
     if response.stop_reason == "refusal":
-        raise PurchaseAIError("Claude no pudo categorizar estos productos.")
+        logger.warning("Claude refused to categorize purchase products")
+        raise PurchaseAIError("La IA no pudo categorizar estos productos.")
     if response.stop_reason == "max_tokens":
-        raise PurchaseAIError("La respuesta de Claude quedó incompleta.")
+        logger.warning("Claude hit max_tokens while categorizing purchase products")
+        raise PurchaseAIError("La respuesta de la IA quedó incompleta. Probá de nuevo.")
     text = next((block.text for block in response.content if block.type == "text"), None)
     if text is None:
-        raise PurchaseAIError("Claude no devolvió una respuesta.")
+        logger.warning("Claude returned no text block while categorizing purchase products")
+        raise PurchaseAIError("Error interno con el modelo de IA: no devolvió una respuesta.")
     return json.loads(text)["products"]
 
 
@@ -192,7 +195,8 @@ def categorize_pending_products(db: Session, user_id: str) -> dict:
     """Categorize every product of the user without a category. Commits after
     each batch, so a failure keeps what was already done."""
     if not is_configured():
-        raise PurchaseAIError("Falta configurar ANTHROPIC_API_KEY en el servidor.")
+        logger.error("ANTHROPIC_API_KEY is not set: purchase categorization with Claude is disabled")
+        raise PurchaseAIError("La categorización con IA no está disponible por ahora.")
 
     pending = pending_products(db, user_id)
     result = {"categorized": 0, "new_categories": [], "suggestions": 0}

@@ -178,7 +178,8 @@ def parse_statement(pdf_bytes: bytes, category_names: list[str]) -> dict:
     bank_name, card_last4, period_start/end, summary and transactions, each
     transaction with a `category` from category_names."""
     if not is_configured():
-        raise StatementParseError("Falta configurar ANTHROPIC_API_KEY en el servidor.")
+        logger.error("ANTHROPIC_API_KEY is not set: statement parsing with Claude is disabled")
+        raise StatementParseError("La lectura de PDFs con IA no está disponible por ahora.")
 
     settings = get_settings()
     client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
@@ -205,14 +206,17 @@ def parse_statement(pdf_bytes: bytes, category_names: list[str]) -> dict:
             output_config={"format": {"type": "json_schema", "schema": _result_schema(category_names)}},
         )
     except anthropic.APIError as exc:
-        logger.exception("Statement parse request failed")
-        raise StatementParseError("No se pudo contactar a Claude. Probá de nuevo en un rato.") from exc
+        logger.exception("Claude API request for statement parsing failed")
+        raise StatementParseError("Error interno con el modelo de IA. Probá de nuevo en un rato.") from exc
 
     if response.stop_reason == "refusal":
-        raise StatementParseError("Claude no pudo leer este estado de cuenta.")
+        logger.warning("Claude refused to parse a statement PDF")
+        raise StatementParseError("Problemas al leer el estado de cuenta con IA.")
     if response.stop_reason == "max_tokens":
-        raise StatementParseError("El estado de cuenta es demasiado largo: la respuesta de Claude quedó incompleta.")
+        logger.warning("Claude hit max_tokens while parsing a statement PDF")
+        raise StatementParseError("El estado de cuenta es demasiado largo: la respuesta de la IA quedó incompleta.")
     text = next((block.text for block in response.content if block.type == "text"), None)
     if text is None:
-        raise StatementParseError("Claude no devolvió una respuesta.")
+        logger.warning("Claude returned no text block while parsing a statement PDF")
+        raise StatementParseError("Error interno con el modelo de IA: no devolvió una respuesta.")
     return json.loads(text)

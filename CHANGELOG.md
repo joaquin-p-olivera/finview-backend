@@ -11,6 +11,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - First and last name of each user (`first_name`, `last_name` in `GET /auth/me`, editable with `PUT /auth/me`, up to 100 characters). Google sign-in saves the name Google gives (on sign-up, when linking an existing account, and on the next sign-in of accounts already linked), without overwriting a name the user set or cleared. Needs `sql/2026-12-09-user-names.sql` run before deploying. ([#96](https://github.com/joaquin-p-olivera/finview-backend/pull/96))
 
+### Changed
+
+- Error messages the API returns no longer name Claude or the AI provider: statement parsing, product categorization and "AI not configured" errors now use neutral wording ("Error interno con el modelo de IA…", "Problemas al leer el estado de cuenta con IA", "…no está disponible por ahora"). These texts also reach the import-failed email. The server logs still name Claude when a request to it fails. (PR_LINK)
+
 ## [1.9.0] - 8 Dec 2026
 
 ### Changed
