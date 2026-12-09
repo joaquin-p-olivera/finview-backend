@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, List
@@ -23,6 +24,8 @@ from ..schemas.statement import (
 )
 from ..services import statement_import, statement_parser
 
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/statements", tags=["statements"])
 
@@ -81,9 +84,10 @@ async def upload_statement(
     """Uploads a statement PDF; Claude parses it in the background and the
     statement goes to pending_review. Only the parse result is kept, not the PDF."""
     if not statement_parser.is_configured():
+        logger.error("ANTHROPIC_API_KEY is not set: statement upload with Claude is disabled")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Falta configurar ANTHROPIC_API_KEY en el servidor.",
+            detail="La lectura de PDFs con IA no está disponible por ahora.",
         )
 
     data = await _read_pdf(file)
