@@ -65,6 +65,7 @@ def list_transactions(
     search: Optional[str] = Query(default=None),
     bank: Optional[str] = Query(default=None),
     currency: Optional[str] = Query(default=None),
+    uncategorized: bool = Query(default=False),
 ):
     # Statement amounts: spend is positive, refunds and credits are negative
     base_query = (
@@ -89,18 +90,20 @@ def list_transactions(
         base_query = base_query.filter(Statement.bank_name == bank)
     if currency:
         base_query = base_query.filter(Transaction.currency == currency.upper())
+    if uncategorized:
+        base_query = base_query.filter(Transaction.category_id.is_(None))
 
     total = base_query.count()
 
     positive = case((Transaction.amount > 0, Transaction.amount), else_=0)
     negative = case((Transaction.amount < 0, -Transaction.amount), else_=0)
-    uncategorized = Transaction.category_id.is_(None) & (Transaction.amount > 0)
+    no_category = Transaction.category_id.is_(None) & (Transaction.amount > 0)
     sums = base_query.with_entities(
         func.coalesce(func.sum(positive), 0),
         func.coalesce(func.sum(negative), 0),
         func.count(case((Transaction.amount < 0, 1))),
-        func.coalesce(func.sum(case((uncategorized, Transaction.amount), else_=0)), 0),
-        func.count(case((uncategorized, 1))),
+        func.coalesce(func.sum(case((no_category, Transaction.amount), else_=0)), 0),
+        func.count(case((no_category, 1))),
     ).one()
     summary = TransactionSummary(
         spent=float(sums[0]),
@@ -142,6 +145,52 @@ def list_transactions(
         page=page,
         page_size=page_size,
         total_pages=total_pages,
+    )
+
+
+class TransactionCategoryUpdate(BaseModel):
+    # null removes the category
+    category_id: Optional[str] = None
+
+
+@router.patch("/{transaction_id}", response_model=TransactionItem)
+def update_transaction_category(
+    transaction_id: str, payload: TransactionCategoryUpdate, db: DbDep, current_user: CurrentUserDep
+):
+    """Change the category of a saved transaction (from the Transacciones page)."""
+    transaction = (
+        db.query(Transaction)
+        .filter(Transaction.id == transaction_id, Transaction.user_id == str(current_user.id))
+        .first()
+    )
+    if not transaction:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transacción no encontrada")
+
+    category = None
+    if payload.category_id:
+        category = (
+            db.query(Category)
+            .filter(Category.id == payload.category_id, Category.user_id == str(current_user.id))
+            .first()
+        )
+        if not category:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Categoría no encontrada")
+
+    transaction.category_id = category.id if category else None
+    transaction.category_source = "user"
+    db.commit()
+
+    statement = db.query(Statement).filter(Statement.id == transaction.statement_id).first()
+    return TransactionItem(
+        id=transaction.id,
+        date=str(transaction.date),
+        description=transaction.description,
+        merchant=transaction.merchant,
+        amount=float(transaction.amount),
+        currency=transaction.currency,
+        category_id=transaction.category_id,
+        category_name=category.name if category else None,
+        bank_name=statement.bank_name if statement else None,
     )
 
 
