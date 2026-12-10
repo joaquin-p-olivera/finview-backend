@@ -7,6 +7,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.10.0] - 10 Dec 2026
+
 ### Added
 
 - First and last name of each user (`first_name`, `last_name` in `GET /auth/me`, editable with `PUT /auth/me`, up to 100 characters). Google sign-in saves the name Google gives (on sign-up, when linking an existing account, and on the next sign-in of accounts already linked), without overwriting a name the user set or cleared. Needs `sql/2026-12-09-user-names.sql` run before deploying. ([#96](https://github.com/joaquin-p-olivera/finview-backend/pull/96))
