@@ -9,7 +9,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- `GET /categories` returns, for each category, `transactions_count` and `month_spent` (pesos spent in `usage_month`, the latest month with spend), for the restyled Categorías page. No SQL needed. (PRLINK)
+- `GET /categories` returns, for each category, `transactions_count` and `month_spent` (pesos spent in `usage_month`, the latest month with spend), for the restyled Categorías page. No SQL needed. ([#102](https://github.com/joaquin-p-olivera/finview-backend/pull/102))
 
 ## [1.10.0] - 10 Dec 2026
 
