@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from typing import Annotated, List
 from uuid import UUID
@@ -54,6 +55,8 @@ from ..config import get_settings
 from ..services import purchase_ai, purchase_analytics, purchase_ask, purchase_products
 
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/api/v1/purchase", tags=["purchase"])
 
 DbDep = Annotated[Session, Depends(get_db)]
@@ -65,12 +68,25 @@ CurrentUserDep = Annotated[User, Depends(get_current_user)]
 
 @router.get("/categories", response_model=List[PurchaseCategoryRead])
 def list_categories(db: DbDep, current_user: CurrentUserDep):
-    return (
+    user_id = str(current_user.id)
+    categories = (
         db.query(PurchaseCategory)
-        .filter(PurchaseCategory.user_id == str(current_user.id))
+        .filter(PurchaseCategory.user_id == user_id)
         .order_by(PurchaseCategory.name.asc())
         .all()
     )
+    counts = dict(
+        db.query(PurchaseProduct.category_id, func.count(PurchaseProduct.id))
+        .filter(PurchaseProduct.user_id == user_id, PurchaseProduct.category_id.isnot(None))
+        .group_by(PurchaseProduct.category_id)
+        .all()
+    )
+    result = []
+    for category in categories:
+        read = PurchaseCategoryRead.model_validate(category)
+        read.products_count = counts.get(category.id, 0)
+        result.append(read)
+    return result
 
 
 @router.post("/categories", response_model=PurchaseCategoryRead, status_code=status.HTTP_201_CREATED)
@@ -304,9 +320,10 @@ def link_items_to_products(db: DbDep, current_user: CurrentUserDep):
 def categorize_products(db: DbDep, current_user: CurrentUserDep):
     """Categorize with Claude every product without a category."""
     if not purchase_ai.is_configured():
+        logger.error("ANTHROPIC_API_KEY is not set: purchase categorization with Claude is disabled")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="La categorización con IA no está configurada (falta ANTHROPIC_API_KEY).",
+            detail="La categorización con IA no está disponible por ahora.",
         )
     try:
         return purchase_ai.categorize_pending_products(db, str(current_user.id))
@@ -429,7 +446,29 @@ def list_stores(db: DbDep, current_user: CurrentUserDep):
         .order_by(cart_count.desc(), PurchaseStore.name)
         .all()
     )
-    return [store for store, _ in rows]
+    # Finished carts per store, newest first, for the count and last total.
+    finished = (
+        db.query(PurchaseCart.store_id, PurchaseCart.total)
+        .filter(
+            PurchaseCart.user_id == str(current_user.id),
+            PurchaseCart.is_active == False,  # noqa: E712
+            PurchaseCart.store_id.isnot(None),
+        )
+        .order_by(PurchaseCart.completed_at.desc())
+        .all()
+    )
+    counts: dict[str, int] = {}
+    last_total: dict[str, float] = {}
+    for store_id, total in finished:
+        counts[store_id] = counts.get(store_id, 0) + 1
+        last_total.setdefault(store_id, float(total or 0))
+    result = []
+    for store, _ in rows:
+        read = PurchaseStoreRead.model_validate(store)
+        read.carts_count = counts.get(store.id, 0)
+        read.last_cart_total = last_total.get(store.id)
+        result.append(read)
+    return result
 
 
 @router.post("/stores", response_model=PurchaseStoreRead, status_code=status.HTTP_201_CREATED)
@@ -909,14 +948,37 @@ def complete_cart(
 # ============== LISTS ==============
 
 
+LIST_PREVIEW_SIZE = 4
+
+
 @router.get("/lists", response_model=List[PurchaseListRead])
 def list_lists(db: DbDep, current_user: CurrentUserDep):
-    return (
+    lists = (
         db.query(PurchaseList)
         .filter(PurchaseList.user_id == str(current_user.id))
         .order_by(PurchaseList.created_at.desc())
         .all()
     )
+    items = (
+        db.query(PurchaseListItem.list_id, PurchaseListItem.product_name, PurchaseListItem.is_checked)
+        .filter(PurchaseListItem.list_id.in_([lst.id for lst in lists]))
+        .order_by(PurchaseListItem.created_at)
+        .all()
+        if lists
+        else []
+    )
+    by_list: dict[str, list] = {}
+    for list_id, name, checked in items:
+        by_list.setdefault(list_id, []).append((name, checked))
+    result = []
+    for lst in lists:
+        rows = by_list.get(lst.id, [])
+        read = PurchaseListRead.model_validate(lst)
+        read.items_count = len(rows)
+        read.checked_count = sum(1 for _, checked in rows if checked)
+        read.preview = [name for name, checked in rows if not checked][:LIST_PREVIEW_SIZE]
+        result.append(read)
+    return result
 
 
 @router.post("/lists", response_model=PurchaseListRead, status_code=status.HTTP_201_CREATED)
@@ -933,6 +995,24 @@ def create_list(
     db.commit()
     db.refresh(list)
     return list
+
+
+def _list_item_categories(db: Session, user_id: str, names: list[str]) -> dict[str, PurchaseCategory]:
+    """Category of each list item, from the product with that name (same
+    lookup as the cart: normalized name through the product aliases)."""
+    keys = {name: purchase_products.normalize_name(name) for name in names}
+    wanted = {key for key in keys.values() if key}
+    if not wanted:
+        return {}
+    rows = (
+        db.query(PurchaseProductAlias.alias_key, PurchaseCategory)
+        .join(PurchaseProduct, PurchaseProduct.id == PurchaseProductAlias.product_id)
+        .join(PurchaseCategory, PurchaseCategory.id == PurchaseProduct.category_id)
+        .filter(PurchaseProductAlias.user_id == user_id, PurchaseProductAlias.alias_key.in_(wanted))
+        .all()
+    )
+    by_key = {key: category for key, category in rows}
+    return {name: by_key[key] for name, key in keys.items() if key in by_key}
 
 
 @router.get("/lists/{list_id}", response_model=PurchaseListWithItems)
@@ -952,10 +1032,17 @@ def get_list(
     if not list:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lista no encontrada")
 
-    items = db.query(PurchaseListItem).filter(PurchaseListItem.list_id == list.id).all()
+    items = (
+        db.query(PurchaseListItem)
+        .filter(PurchaseListItem.list_id == list.id)
+        .order_by(PurchaseListItem.created_at)
+        .all()
+    )
+    categories = _list_item_categories(db, str(current_user.id), [item.product_name for item in items])
 
     items_read = []
     for item in items:
+        category = categories.get(item.product_name)
         items_read.append(
             PurchaseListItemRead(
                 id=item.id,
@@ -964,6 +1051,9 @@ def get_list(
                 quantity=item.quantity,
                 is_checked=item.is_checked,
                 created_at=item.created_at,
+                category_id=category.id if category else None,
+                category_name=category.name if category else None,
+                category_color=category.color if category else None,
             )
         )
 
@@ -1320,9 +1410,10 @@ def ask_about_purchases(payload: PurchaseQuestionAsk, db: DbDep, current_user: C
             detail=f"La pregunta puede tener hasta {purchase_ask.MAX_QUESTION_LENGTH} caracteres.",
         )
     if not purchase_ask.is_configured():
+        logger.error("ANTHROPIC_API_KEY is not set: purchase questions with Claude are disabled")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Las preguntas con IA no están configuradas (falta ANTHROPIC_API_KEY).",
+            detail="Las preguntas con IA no están disponibles por ahora.",
         )
     if purchase_ask.remaining_today(db, user_id) <= 0:
         raise HTTPException(
@@ -1368,6 +1459,18 @@ def get_purchase_stats(
             PurchaseCart.user_id == str(current_user.id),
             PurchaseCart.is_active == False,
             PurchaseCart.completed_at >= cutoff_date,
+        )
+        .scalar()
+    ) or 0
+
+    # Same length of time just before, to compare
+    previous_total = (
+        db.query(func.sum(PurchaseCart.total))
+        .filter(
+            PurchaseCart.user_id == str(current_user.id),
+            PurchaseCart.is_active == False,
+            PurchaseCart.completed_at >= cutoff_date - timedelta(days=days),
+            PurchaseCart.completed_at < cutoff_date,
         )
         .scalar()
     ) or 0
@@ -1430,6 +1533,7 @@ def get_purchase_stats(
 
     return {
         "total_spent": float(total_spent),
+        "previous_total": float(previous_total),
         "carts_count": carts_count,
         "avg_per_cart": avg_per_cart,
         "by_store": [

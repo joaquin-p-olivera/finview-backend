@@ -48,6 +48,24 @@ def _free_username(db: Session, email: str) -> str:
     return candidate
 
 
+def _google_name(claims: dict, key: str) -> str | None:
+    value = " ".join(str(claims.get(key) or "").split())[:100]
+    return value or None
+
+
+def _fill_name_from_google(user: User, claims: dict) -> bool:
+    """Takes the name Google gives (given_name / family_name) for the fields the
+    user never set (NULL). A name typed or cleared in "Mi perfil" is kept.
+    Returns whether something changed."""
+    changed = False
+    for field, key in (("first_name", "given_name"), ("last_name", "family_name")):
+        value = _google_name(claims, key)
+        if getattr(user, field) is None and value:
+            setattr(user, field, value)
+            changed = True
+    return changed
+
+
 def user_for_google(db: Session, claims: dict) -> tuple[User, bool]:
     """The user for these claims and whether it was just created. An existing account
     with the same email gets linked (it keeps its password and data)."""
@@ -56,6 +74,10 @@ def user_for_google(db: Session, claims: dict) -> tuple[User, bool]:
 
     user = db.query(User).filter(User.google_id == google_id).first()
     if user:
+        # accounts created before names existed get them on their next sign-in
+        if _fill_name_from_google(user, claims):
+            db.commit()
+            db.refresh(user)
         return user, False
 
     user = db.query(User).filter(func.lower(User.email) == email.lower()).first()
@@ -63,11 +85,18 @@ def user_for_google(db: Session, claims: dict) -> tuple[User, bool]:
         if user.google_id:
             raise GoogleLoginError("Esta cuenta ya está vinculada a otra cuenta de Google")
         user.google_id = google_id
+        _fill_name_from_google(user, claims)
         db.commit()
         db.refresh(user)
         return user, False
 
-    user = User(email=email, username=_free_username(db, email), google_id=google_id)
+    user = User(
+        email=email,
+        username=_free_username(db, email),
+        google_id=google_id,
+        first_name=_google_name(claims, "given_name"),
+        last_name=_google_name(claims, "family_name"),
+    )
     db.add(user)
     db.commit()
     db.refresh(user)
