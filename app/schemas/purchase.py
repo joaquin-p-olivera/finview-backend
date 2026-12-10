@@ -23,6 +23,8 @@ class PurchaseCategoryRead(PurchaseCategoryBase):
     id: str
     created_by_ai: bool = False
     created_at: datetime
+    # Filled by GET /categories only.
+    products_count: int = 0
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -125,6 +127,9 @@ class PurchaseStoreUpdate(BaseModel):
 class PurchaseStoreRead(PurchaseStoreBase):
     id: str
     created_at: datetime
+    # Filled by GET /stores only: finished carts and the last one's total.
+    carts_count: int = 0
+    last_cart_total: Optional[float] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -185,6 +190,10 @@ class PurchaseListItemRead(PurchaseListItemBase):
     list_id: str
     is_checked: bool
     created_at: datetime
+    # Filled by GET /lists/{id} only, from the product with that name.
+    category_id: Optional[str] = None
+    category_name: Optional[str] = None
+    category_color: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -205,6 +214,11 @@ class PurchaseListRead(PurchaseListBase):
     id: str
     user_id: str
     created_at: datetime
+    # Filled by GET /lists only: how many items, how many checked, and the
+    # first few unchecked names for the list's card.
+    items_count: int = 0
+    checked_count: int = 0
+    preview: List[str] = []
 
     model_config = ConfigDict(from_attributes=True)
 

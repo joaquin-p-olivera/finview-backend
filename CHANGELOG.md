@@ -11,6 +11,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - First and last name of each user (`first_name`, `last_name` in `GET /auth/me`, editable with `PUT /auth/me`, up to 100 characters). Google sign-in saves the name Google gives (on sign-up, when linking an existing account, and on the next sign-in of accounts already linked), without overwriting a name the user set or cleared. Needs `sql/2026-12-09-user-names.sql` run before deploying. ([#96](https://github.com/joaquin-p-olivera/finview-backend/pull/96))
 - `GET /transactions` returns a `summary` with the totals of everything matching the filters (spent, refunds/credits, uncategorized) and accepts `bank`, `currency` and `uncategorized` filters; search also matches the merchant. New `PATCH /transactions/{id}` changes the category of a saved transaction. ([#98](https://github.com/joaquin-p-olivera/finview-backend/pull/98))
+- Purchase pages get more detail: `GET /purchase/lists` returns `items_count`, `checked_count` and a `preview` of the first unchecked items; `GET /purchase/lists/{id}` gives each item the category of the product with that name; `GET /purchase/stores` returns `carts_count` and `last_cart_total`; `GET /purchase/categories` returns `products_count`; `GET /purchase/stats` returns `previous_total` (same length of time just before). No SQL needed. ([#99](https://github.com/joaquin-p-olivera/finview-backend/pull/99))
 
 ### Changed
 
