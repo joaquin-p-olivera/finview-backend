@@ -1,12 +1,15 @@
+from datetime import date
 from typing import Annotated, List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..dependencies import get_current_user
 from ..models.category import Category
+from ..models.transaction import Transaction
 from ..models.user import User
 from ..schemas.category import CategoryCreate, CategoryRead, CategoryUpdate
 
@@ -19,12 +22,45 @@ CurrentUserDep = Annotated[User, Depends(get_current_user)]
 
 @router.get("/", response_model=List[CategoryRead])
 def list_categories(db: DbDep, current_user: CurrentUserDep):
-    return (
+    user_id = str(current_user.id)
+    categories = (
         db.query(Category)
         .filter(Category.user_id == current_user.id)
         .order_by(Category.created_at.asc())
         .all()
     )
+    counts = dict(
+        db.query(Transaction.category_id, func.count(Transaction.id))
+        .filter(Transaction.user_id == user_id, Transaction.category_id.isnot(None))
+        .group_by(Transaction.category_id)
+        .all()
+    )
+
+    # Spend in pesos per category in the latest month with spend: statements
+    # arrive after the month closes, so the calendar month is usually empty.
+    spent: dict = {}
+    usage_month = None
+    spend_filters = (Transaction.user_id == user_id, Transaction.currency == "UYU", Transaction.amount > 0)
+    latest = db.query(func.max(Transaction.date)).filter(*spend_filters).scalar()
+    if latest:
+        start = date(latest.year, latest.month, 1)
+        end = date(latest.year + (latest.month == 12), latest.month % 12 + 1, 1)
+        usage_month = f"{latest.year}-{latest.month:02d}"
+        spent = dict(
+            db.query(Transaction.category_id, func.sum(Transaction.amount))
+            .filter(*spend_filters, Transaction.date >= start, Transaction.date < end)
+            .group_by(Transaction.category_id)
+            .all()
+        )
+
+    result = []
+    for category in categories:
+        read = CategoryRead.model_validate(category)
+        read.transactions_count = counts.get(category.id, 0)
+        read.month_spent = float(spent.get(category.id) or 0)
+        read.usage_month = usage_month
+        result.append(read)
+    return result
 
 
 @router.post("/", response_model=CategoryRead, status_code=status.HTTP_201_CREATED)
