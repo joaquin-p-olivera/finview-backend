@@ -102,6 +102,8 @@ app/
 | `email_imports` | What the import inbox received for a user: one row per PDF attachment (`kind=statement`, with `statement_id`) or Gmail's forwarding confirmation (`kind=gmail_confirmation`, code and link in `details`). The email itself is deleted. `users.import_token` is the user's forwarding address token and `statements.source` is `upload`, `email` or null (older rows) |
 | `bank_pdf_passwords` | Per user and bank (unique on `user_id` + lowercase `bank_key`), the password of that bank's protected statement PDFs, Fernet-encrypted in `password_encrypted`. The email import tries them on protected PDFs, banks named in the sender, subject or filename first |
 | `purchase_product_aliases` | Normalized names (`app/services/purchase_products.normalize_name`) that map to a product, so "Limones" finds "Limon" |
+| `fixed_expenses` | "Gastos fijos": what the user pays every month or every so often (rent, UTE, card bills). `kind` (`expense` / `card_payment`), `amount_type` (`fixed`: changes every so often / `variable`: every month), `schedule` (`monthly`, `every_n_months` + `interval_months`, `months` + `months[]`, `once`) from `start_period` to `end_period`, optional installments (`installments_total`, `installments_first`), `pay_day` (+ `pay_month_before`: the January rent is paid in December) and optional `due_day` (always in the month it covers), `payment_method`, `reference_encrypted` (Fernet, like the PDF passwords), `active` (paused ones keep their history) |
+| `fixed_expense_payments` | One fixed expense in one month (`period` = first day of the month it covers, unique per fixed expense): `planned_date`, `due_date`, `expected_amount`, `status` (`pending` / `paid` / `skipped`), `amount`, `paid_on`, `receipt_ref`, `installment_num`. Created on demand by `app/services/payment_schedule.py` for the current month and the next two only |
 | `purchase_questions` | Questions asked with `POST /purchase/ask`: the question, Claude's answer and optional table (`answer_table`), and the tokens used. History and daily limit |
 
 There is no `create_all` at startup. Schema changes are SQL scripts in `sql/`, run by hand on Postgres (Render) before deploying the code that needs them.
@@ -147,6 +149,14 @@ module (see below for that).
 | GET | `/stats/by-bank?period=all\|latest` | Spend grouped by bank; same `period` semantics |
 | GET | `/stats/top-merchants?limit=N&period=all\|latest` | Top merchants by spend; same `period` semantics |
 | GET | `/stats/statement-report?statement_id=` | One confirmed statement (default: latest by `period_end`) broken down by currency and category, like the monthly report email. Amounts keep their sign. `statement_total` and `other_charges` (official total minus categorized) come from `raw_json.summary` and are `null` when the statement has none |
+| GET | `/fixed-expenses` | The user's fixed expenses, with the category, the decrypted `reference`, `last_paid_amount`, `next_period` (next month it applies to) and `has_payments` |
+| POST | `/fixed-expenses` | Create one (periods as `AAAA-MM`); generates its pending payments of this month and the next |
+| PUT | `/fixed-expenses/{id}` | Replace it; its pending payments from this month on are recalculated (dates, expected amount) or dropped if the month no longer applies. Paid ones never change |
+| DELETE | `/fixed-expenses/{id}` | Deletes it, or pauses it (`active=false`) when it has paid payments. Returns `{deleted, paused}` |
+| GET | `/payments?period=AAAA-MM` | Payments of a month, sorted by planned date, with `summary` (counts, totals per currency, pending by payment method, next planned and due dates) and `not_due` (active fixed expenses that don't apply that month, with their next month). Generates the missing ones for the current month and the next two (`generated`); older months show only what was saved. Without `period`: the current month, or the next one once the current has nothing pending |
+| POST | `/payments/{id}/pay` | `{amount, paid_on?, payment_method?, receipt_ref?, update_fixed_amount?}`: mark as paid (`paid_on` defaults to today in Uruguay). `update_fixed_amount` makes a fixed amount the new one for the fixed expense and its later pending months; a variable one's later pending months always expect the last amount paid |
+| POST | `/payments/{id}/unpay` | Back to pending |
+| PATCH | `/payments/{id}` | Only that month: `planned_date`, `due_date`, `expected_amount`, `notes`, `status` (`skipped` / `pending`; 409 if paid) |
 | GET | `/stats/trends?days=N` | Daily totals for the last N days (from today's date, not from the latest transaction — days with no transactions simply don't appear, they aren't zero-filled) |
 
 ## Purchase Module (Módulo de Compras)

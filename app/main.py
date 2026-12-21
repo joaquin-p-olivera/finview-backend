@@ -5,7 +5,7 @@ from starlette.middleware.cors import CORSMiddleware as StarletteCORSMiddleware
 
 from .config import get_settings
 from .idempotency import IdempotencyMiddleware
-from .routers import auth, categories, email_import, statements, stats, transactions, purchase
+from .routers import auth, categories, email_import, fixed_expenses, statements, stats, transactions, purchase
 
 settings = get_settings()
 
@@ -47,4 +47,6 @@ app.include_router(email_import.router)
 app.include_router(stats.router)
 app.include_router(transactions.router)
 app.include_router(purchase.router)
+app.include_router(fixed_expenses.fixed_router)
+app.include_router(fixed_expenses.payments_router)
 
