@@ -21,7 +21,7 @@ from ..database import Base
 
 class FixedExpense(Base):
     """Something a user pays every month or every so often ("Gasto fijo"):
-    rent, UTE, a car loan in installments, a card bill. Each month it applies
+    rent, the electricity bill, a car loan in installments, a card bill. Each month it applies
     to gets a FixedExpensePayment (see services/payment_schedule.py)."""
 
     __tablename__ = "fixed_expenses"

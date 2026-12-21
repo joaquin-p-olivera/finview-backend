@@ -1,5 +1,5 @@
 -- Fixed expenses ("Gastos fijos"): what a user pays every month or every so
--- often (rent, UTE, card bills...), and one payment row per fixed expense and
+-- often (rent, the electricity bill, card bills...), and one payment row per fixed expense and
 -- month that it covers, with the date they plan to pay it, the due date and
 -- whether it was paid. Replaces the "Pagos Manuales" Google Sheet.
 -- Run once by hand on Postgres (Render) BEFORE deploying the backend that uses it.
