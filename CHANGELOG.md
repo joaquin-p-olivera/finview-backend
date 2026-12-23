@@ -7,6 +7,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Gastos fijos and the payments of each month ("Pagos"): `fixed_expenses` (fixed or variable amount, monthly / every N months / specific months / once, installments, day to pay it and optional due day, payment method, encrypted reference) and `fixed_expense_payments` (one per month it covers, with planned date, due date, expected amount and the paid check), generated on demand for the current month and the next two. New `/fixed-expenses` and `/payments` endpoints. Needs `sql/2026-12-21-fixed-expenses.sql` run before deploying. ([#105](https://github.com/joaquin-p-olivera/finview-backend/pull/105))
+
 ## [1.11.0] - 18 Dec 2026
 
 ### Added
