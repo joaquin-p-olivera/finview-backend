@@ -45,6 +45,7 @@ All routes are under `/api/v1`.
 | `/transactions` | List (with filters/pagination) and delete transactions |
 | `/categories` | CRUD for expense categories |
 | `/stats` | Dashboard aggregates — summary, by-month, by-category, category-trends, by-bank, top-merchants, trends. Several accept `?period=all|latest` to scope to the most recently confirmed statement's date range, and all accept `?currency=UYU|USD`. `statement-report` gives one statement's breakdown by currency and category |
+| `/fixed-expenses`, `/payments` | "Gastos fijos" (rent, utilities, card bills: what you pay every month or every so often) and the payments of each month, with the planned date, the due date and the paid check |
 | `/purchase` | Independent module: shopping carts, shopping lists, purchase categories, purchase stats |
 
 ## Deployment
