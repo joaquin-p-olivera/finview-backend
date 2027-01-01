@@ -8,7 +8,7 @@ pydantic==2.14.4
 pydantic-settings==2.16.4
 python-jose[cryptography]==3.5.0
 bcrypt>=5.0.0
-python-multipart==0.0.34
+python-multipart==0.0.37
 email-validator==2.4.0
 anthropic==2.17.0
 pypdf==7.2.0
